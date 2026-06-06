@@ -21,23 +21,27 @@ python3 -m spike_a serve --projects out/projects.json    # http://127.0.0.1:8765
 Two tracks live in parallel (per user's "do both"):
 1. **Validation** — `DEMO_KIT.md` is ready to put the spike in front of one real
    consultant (the office-hours gate). Needs a named person + date.
-2. **Durable V1** — **C1 + C2 + C3 + C4 COMPLETE and verified end-to-end** on a
-   real DB + real Clerk auth.
+2. **Durable V1** — **C1–C5 COMPLETE and verified end-to-end** on a real DB +
+   real Clerk auth.
    - C1: sign-in auto-creates app_user.
    - C2: Python agent scans folders/git → derived signals → `POST /api/signals`
      (device-key Bearer) → Postgres; idempotent; egress guard blocks raw bodies (422).
    - C3: Python worker pulls unprocessed signals from `/api/internal/*`
      (WORKER_SECRET) → clusters → reconstruct (mock or LLM, reuses spike
      `reconstruct.py`) → writes `suggestion` rows + marks processed in one txn.
-   - C4: review/approval queue. `/review` page (ReviewQueue.tsx: edit + approve/
-     reject cards w/ evidence + confidence); `GET /api/suggestions?status=`,
-     `POST /api/suggestions/[id]/approve|reject` (Clerk-authed). Approve =
-     create real project+event+project_skill rows from proposed JSON (edits win)
-     in ONE txn via `lib/approve.ts`, mark approved. Dashboard shows pending count
-     + link. Verified via `npm run verify:c4`: approve creates project(edited
-     name)+event+2 skills, reject creates none.
-   Repo is git (branch `master`). 30 tests pass (19 web + 5 agent + 8 worker)
-   + the C4 DB integration script (`npm run verify:c4`).
+   - C4: review/approval queue. `/review` page; `GET /api/suggestions?status=`,
+     `POST /api/suggestions/[id]/approve|reject`. Approve creates real project+
+     event+skills via `lib/approve.ts`. Dashboard shows pending count.
+   - C5: timeline + entity pages. `lib/project.ts` `insertProject` (shared by
+     approve + manual create: project+skills+started_project event in a txn).
+     `GET /api/timeline` (events desc, type/date filter, paginated),
+     `GET /api/projects/[id]` (+ skills/people/docs), `GET|POST /api/projects`
+     (manual create). UI: `/timeline` (Timeline.tsx — filter, vertical timeline,
+     +Add project form, empty state), `/projects/[id]` (detail, skills/people/docs).
+     Header nav (Timeline/Review/Dashboard) + dashboard cards. Verified via
+     `npm run verify:c5`: newest-first ordering, date filter, skill joins.
+   Repo is git (branch `master`). 34 tests pass (23 web + 5 agent + 8 worker)
+   + C4/C5 DB integration scripts (`npm run verify:c4`, `verify:c5`).
 
 ## How to run it again (it's set up now)
 - DB: dedicated `vitae` role + db already created (password `vitae_dev_2026`,
@@ -59,20 +63,19 @@ Two tracks live in parallel (per user's "do both"):
 - Verified: typecheck, lint, production build (7 routes), 3 unit tests — all pass.
 
 ## Next action
-C1-C4 done. **Start C5** — timeline + entity pages (the primary navigation surface):
-- API: `GET /api/timeline` (events desc, paginated, filter by type/date),
-  `GET /api/projects/[id]` (with linked skills/people/docs + source evidence).
-- UI: `/timeline` (Linear/Notion aesthetic) listing approved events newest-first
-  with type/date filters; `/projects/[id]` detail page (linked skills/people/docs);
-  empty/loading/error states; manual create/edit of a project (secondary path).
-- Approved suggestions already create `event` (type started_project) + `project`
-  + `project_skill` rows (C4), so the timeline has real data to show.
+C1-C5 done. **Start C6** — career Q&A chat (the last child spec):
+- API: `POST /api/chat` — take a question, retrieve relevant entities/events via
+  **Postgres full-text search** (NO embeddings in V1 — eng-review locked C6 to FTS),
+  pass context to the cloud LLM, return an answer + citations (entity/event ids).
+- UI: a chat page with citation chips linking to /projects/[id].
+- Reuse the LLM adapter pattern from the worker (Groq/Anthropic/OpenAI + retry).
+- Acceptance: "What projects used PL/SQL?" cites the right projects; an answer with
+  no supporting data says so (no hallucination); citations link to entity pages.
 
-THE FULL LOOP IS LIVE & CLICKABLE NOW: sign in → Dashboard → Generate device key →
-`cd apps/agent && python3 -m vitae_agent backfill --root "D:\Catalyst::Company" --api http://localhost:3000 --key <key>`
-→ `cd apps/worker && python3 -m vitae_worker run --secret <WORKER_SECRET>`
-(add --llm + GROQ_API_KEY for real reconstruction) → open `/review` → approve.
-C5 will show the approved projects on a timeline.
+THE PRODUCT IS NOW DEMOABLE END-TO-END: sign in → Dashboard → Generate device key →
+`cd apps/agent && python -m vitae_agent backfill --root "D:\Catalyst::Company" --api http://localhost:3000 --key <key>`
+→ `cd apps/worker && python -m vitae_worker run --secret <WORKER_SECRET>` (add --llm
++ GROQ_API_KEY for real reconstruction) → `/review` approve → **`/timeline` shows it**.
 
 ## Open items / known issues
 - **ROTATE the Groq API key** pasted in chat (`gsk_...26dPr`). Security.

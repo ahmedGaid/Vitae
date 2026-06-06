@@ -5,8 +5,9 @@
  * tested directly against the DB (the route only adds Clerk auth on top).
  */
 import { and, eq } from "drizzle-orm";
-import { event, project, projectSkill, skill, suggestion } from "@/db/schema";
+import { suggestion } from "@/db/schema";
 import { mergeProposed, type Edits, type Proposed } from "@/lib/suggestion";
+import { insertProject } from "@/lib/project";
 import type { Db } from "@/lib/user";
 
 export class ApproveError extends Error {
@@ -31,47 +32,13 @@ export async function approveSuggestion(
   if (sugg.status !== "pending") throw new ApproveError(409, `already ${sugg.status}`);
 
   const resolved = mergeProposed(sugg.proposed as Proposed, edits);
-  const occurredAt = resolved.dateStart
-    ? new Date(`${resolved.dateStart}T00:00:00Z`)
-    : new Date();
 
   return db.transaction(async (tx) => {
-    const [proj] = await tx
-      .insert(project)
-      .values({
-        userId,
-        name: resolved.name,
-        description: resolved.description || null,
-        startDate: resolved.dateStart,
-        endDate: resolved.dateEnd,
-        confidence: sugg.confidence,
-        source: "ai_suggested",
-      })
-      .returning({ id: project.id });
-
-    for (const name of resolved.skills) {
-      const [sk] = await tx
-        .insert(skill)
-        .values({ userId, name })
-        .onConflictDoUpdate({ target: [skill.userId, skill.name], set: { name } })
-        .returning({ id: skill.id });
-      await tx
-        .insert(projectSkill)
-        .values({ projectId: proj.id, skillId: sk.id })
-        .onConflictDoNothing();
-    }
-
-    await tx.insert(event).values({
-      userId,
-      type: "started_project",
-      title: resolved.name,
-      occurredAt,
-      projectId: proj.id,
+    const projectId = await insertProject(tx, userId, resolved, {
       source: "ai_suggested",
+      confidence: sugg.confidence,
     });
-
     await tx.update(suggestion).set({ status: "approved" }).where(eq(suggestion.id, suggestionId));
-
-    return { projectId: proj.id, skills: resolved.skills.length };
+    return { projectId, skills: resolved.skills.length };
   });
 }

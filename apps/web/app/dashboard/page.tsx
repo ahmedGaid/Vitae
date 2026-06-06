@@ -38,15 +38,24 @@ export default async function DashboardPage() {
           <li>C5 — your timeline.</li>
           <li>C6 — ask your career questions.</li>
         </ul>
-        <Link
-          href="/review"
-          className="mt-6 flex items-center justify-between rounded-lg border border-black/[.08] p-4 transition-colors hover:bg-black/[.03] dark:border-white/[.145] dark:hover:bg-white/[.05]"
-        >
-          <span className="font-medium">Review queue</span>
-          <span className="text-sm text-zinc-500">
-            {pending > 0 ? `${pending} pending →` : "no pending suggestions →"}
-          </span>
-        </Link>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <Link
+            href="/review"
+            className="flex items-center justify-between rounded-lg border border-black/[.08] p-4 transition-colors hover:bg-black/[.03] dark:border-white/[.145] dark:hover:bg-white/[.05]"
+          >
+            <span className="font-medium">Review queue</span>
+            <span className="text-sm text-zinc-500">
+              {pending > 0 ? `${pending} pending →` : "none →"}
+            </span>
+          </Link>
+          <Link
+            href="/timeline"
+            className="flex items-center justify-between rounded-lg border border-black/[.08] p-4 transition-colors hover:bg-black/[.03] dark:border-white/[.145] dark:hover:bg-white/[.05]"
+          >
+            <span className="font-medium">Timeline</span>
+            <span className="text-sm text-zinc-500">your work →</span>
+          </Link>
+        </div>
 
         <DeviceKeys />
       </div>
