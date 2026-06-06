@@ -1,0 +1,36 @@
+# Node / Next.js
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Env / secrets (NEVER commit keys)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Spike build artifacts
+spike-a/out/
+spike-a/**/curation.json
+spike-a/**/signals.json
+spike-a/**/projects.json
+
+# Drizzle generated migrations meta (keep .sql, ignore journal churn if noisy)
+# apps/web/drizzle/  # keep migrations in git; uncomment only if regenerating
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
