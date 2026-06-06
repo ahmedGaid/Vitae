@@ -55,6 +55,13 @@ export default async function DashboardPage() {
             <span className="font-medium">Timeline</span>
             <span className="text-sm text-zinc-500">your work →</span>
           </Link>
+          <Link
+            href="/chat"
+            className="flex items-center justify-between rounded-lg border border-black/[.08] p-4 transition-colors hover:bg-black/[.03] dark:border-white/[.145] dark:hover:bg-white/[.05] sm:col-span-2"
+          >
+            <span className="font-medium">Ask your career</span>
+            <span className="text-sm text-zinc-500">Q&amp;A over your timeline →</span>
+          </Link>
         </div>
 
         <DeviceKeys />

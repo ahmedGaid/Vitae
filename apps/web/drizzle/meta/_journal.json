@@ -15,6 +15,13 @@
       "when": 1780763660687,
       "tag": "0001_device_keys_and_dedupe",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1780770000000,
+      "tag": "0002_fts_indexes",
+      "breakpoints": true
     }
   ]
 }

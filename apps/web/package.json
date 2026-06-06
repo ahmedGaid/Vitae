@@ -13,7 +13,8 @@
     "db:push": "drizzle-kit push",
     "test": "node --test --import tsx ./test/*.test.ts",
     "verify:c4": "tsx --env-file=.env.local scripts/verify-c4.ts",
-    "verify:c5": "tsx --env-file=.env.local scripts/verify-c5.ts"
+    "verify:c5": "tsx --env-file=.env.local scripts/verify-c5.ts",
+    "verify:c6": "tsx --env-file=.env.local scripts/verify-c6.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.4.3",

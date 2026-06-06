@@ -21,8 +21,8 @@ python3 -m spike_a serve --projects out/projects.json    # http://127.0.0.1:8765
 Two tracks live in parallel (per user's "do both"):
 1. **Validation** — `DEMO_KIT.md` is ready to put the spike in front of one real
    consultant (the office-hours gate). Needs a named person + date.
-2. **Durable V1** — **C1–C5 COMPLETE and verified end-to-end** on a real DB +
-   real Clerk auth.
+2. **Durable V1** — **C1–C6 COMPLETE — V1 IS DONE — verified end-to-end** on a
+   real DB + real Clerk auth.
    - C1: sign-in auto-creates app_user.
    - C2: Python agent scans folders/git → derived signals → `POST /api/signals`
      (device-key Bearer) → Postgres; idempotent; egress guard blocks raw bodies (422).
@@ -40,8 +40,22 @@ Two tracks live in parallel (per user's "do both"):
      +Add project form, empty state), `/projects/[id]` (detail, skills/people/docs).
      Header nav (Timeline/Review/Dashboard) + dashboard cards. Verified via
      `npm run verify:c5`: newest-first ordering, date filter, skill joins.
-   Repo is git (branch `master`). 34 tests pass (23 web + 5 agent + 8 worker)
-   + C4/C5 DB integration scripts (`npm run verify:c4`, `verify:c5`).
+   - C6: career Q&A chat. `POST /api/chat` — Clerk-authed; `lib/chat.ts` (pure:
+     validate question, build search terms w/ stopword filter, OR tsquery,
+     prompt, parse `[n]` citations, no-data guard), `lib/retrieval.ts`
+     (`retrieveContexts` — Postgres FTS over project name/description + linked
+     skills, ts_rank, skills aggregated), `lib/llm.ts` (TS LLM adapter ported
+     from worker: Groq→Anthropic→OpenAI by env key, fetch+backoff). NO embeddings
+     (eng-review locked V1 to FTS). Grounding: empty retrieval → honest
+     "I don't know", never calls LLM; no API key / LLM error → extractive
+     fallback listing matched projects. Migration `0002_fts_indexes.sql` adds GIN
+     expression indexes (project/event/skill). UI: `/chat` (Chat.tsx — message
+     list, suggestion chips, citation chips linking to /projects/[id]). Nav "Ask"
+     + dashboard card. Verified via `npm run verify:c6`: PL/SQL question retrieves
+     only the Oracle project, irrelevant question retrieves nothing.
+   Repo is git (branch `master`). 41 tests pass (30 web + 5 agent + 8 worker [LLM
+   network/no-key paths aside]) + C4/C5/C6 DB integration scripts
+   (`npm run verify:c4`, `verify:c5`, `verify:c6`).
 
 ## How to run it again (it's set up now)
 - DB: dedicated `vitae` role + db already created (password `vitae_dev_2026`,
@@ -63,14 +77,18 @@ Two tracks live in parallel (per user's "do both"):
 - Verified: typecheck, lint, production build (7 routes), 3 unit tests — all pass.
 
 ## Next action
-C1-C5 done. **Start C6** — career Q&A chat (the last child spec):
-- API: `POST /api/chat` — take a question, retrieve relevant entities/events via
-  **Postgres full-text search** (NO embeddings in V1 — eng-review locked C6 to FTS),
-  pass context to the cloud LLM, return an answer + citations (entity/event ids).
-- UI: a chat page with citation chips linking to /projects/[id].
-- Reuse the LLM adapter pattern from the worker (Groq/Anthropic/OpenAI + retry).
-- Acceptance: "What projects used PL/SQL?" cites the right projects; an answer with
-  no supporting data says so (no hallucination); citations link to entity pages.
+**C1–C6 ALL DONE — V1 epic is complete.** No more child specs. Candidate next moves
+(none started — pick with the user):
+- **Demo to one real consultant** (the standing office-hours gate; `DEMO_KIT.md`
+  ready — needs a named person + date). This is the validation that gates further
+  build investment.
+- **Wire a real LLM key for chat** (set GROQ_API_KEY / ANTHROPIC_API_KEY in
+  `apps/web/.env.local`) — chat works without one (extractive fallback) but the
+  written-answer path is only exercised with a key. NOTE: rotate first.
+- **Polish backlog** (below): agent `--watch`, people/document extraction in
+  approve, incremental re-scan, more PDF extractors.
+- **First real backfill of the user's own data** end-to-end on the V1 app (agent →
+  worker → review → timeline → chat), not just the spike.
 
 THE PRODUCT IS NOW DEMOABLE END-TO-END: sign in → Dashboard → Generate device key →
 `cd apps/agent && python -m vitae_agent backfill --root "D:\Catalyst::Company" --api http://localhost:3000 --key <key>`

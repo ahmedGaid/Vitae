@@ -42,6 +42,9 @@ export default function RootLayout({
             </Link>
             <nav className="flex items-center gap-4 text-sm">
               <Show when="signed-in">
+                <Link href="/chat" className="hover:underline">
+                  Ask
+                </Link>
                 <Link href="/timeline" className="hover:underline">
                   Timeline
                 </Link>
