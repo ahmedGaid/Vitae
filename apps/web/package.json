@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx db/migrate.ts",
     "db:push": "drizzle-kit push",
-    "test": "node --test --import tsx ./test/*.test.ts"
+    "test": "node --test --import tsx ./test/*.test.ts",
+    "verify:c4": "tsx --env-file=.env.local scripts/verify-c4.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.4.3",

@@ -1,5 +1,9 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { and, eq, count } from "drizzle-orm";
+import { db } from "@/db";
+import { suggestion } from "@/db/schema";
 import DeviceKeys from "./DeviceKeys";
 
 // Protected shell. Middleware already gates /dashboard, but we resolve the user
@@ -12,6 +16,11 @@ export default async function DashboardPage() {
     [user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
     user?.username ||
     "there";
+
+  const [{ pending } = { pending: 0 }] = await db
+    .select({ pending: count() })
+    .from(suggestion)
+    .where(and(eq(suggestion.userId, userId), eq(suggestion.status, "pending")));
 
   return (
     <div className="flex flex-1 flex-col gap-6 px-6 py-12">
@@ -29,13 +38,15 @@ export default async function DashboardPage() {
           <li>C5 — your timeline.</li>
           <li>C6 — ask your career questions.</li>
         </ul>
-        <p className="mt-6 text-xs text-zinc-500">
-          Verify the authed API:{" "}
-          <code className="rounded bg-black/[.05] px-1 py-0.5 dark:bg-white/[.08]">
-            GET /api/me
-          </code>{" "}
-          returns your app_user row.
-        </p>
+        <Link
+          href="/review"
+          className="mt-6 flex items-center justify-between rounded-lg border border-black/[.08] p-4 transition-colors hover:bg-black/[.03] dark:border-white/[.145] dark:hover:bg-white/[.05]"
+        >
+          <span className="font-medium">Review queue</span>
+          <span className="text-sm text-zinc-500">
+            {pending > 0 ? `${pending} pending →` : "no pending suggestions →"}
+          </span>
+        </Link>
 
         <DeviceKeys />
       </div>
