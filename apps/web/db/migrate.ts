@@ -2,7 +2,8 @@
  * Apply Drizzle migrations to DATABASE_URL, then exit.
  * Run: npm run db:migrate  (after npm run db:generate)
  */
-import "dotenv/config";
+import { config } from "dotenv";
+config({ path: [".env.local", ".env"] });
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
