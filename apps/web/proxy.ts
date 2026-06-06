@@ -1,12 +1,14 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-// Public routes: landing, auth pages, and the health endpoint.
+// Public to Clerk: landing, auth pages, health, and the agent ingest endpoint
+// (/api/signals authenticates itself with a device key, not a Clerk session).
 const isPublicRoute = createRouteMatcher([
   "/",
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/api/health",
+  "/api/signals",
 ]);
 
 const isApiRoute = createRouteMatcher(["/api/(.*)"]);

@@ -21,10 +21,12 @@ python3 -m spike_a serve --projects out/projects.json    # http://127.0.0.1:8765
 Two tracks live in parallel (per user's "do both"):
 1. **Validation** — `DEMO_KIT.md` is ready to put the spike in front of one real
    consultant (the office-hours gate). Needs a named person + date.
-2. **Durable V1** — **C1 is COMPLETE and verified end-to-end** on a real DB +
-   real Clerk auth. The user signed in (Ahmed Gaid / ahmedgaid14@gmail.com) and
-   the `app_user` row was auto-created in Postgres. All C1 acceptance criteria
-   pass. Repo is git (branch `master`).
+2. **Durable V1** — **C1 + C2 COMPLETE and verified end-to-end** on a real DB +
+   real Clerk auth. C1: sign-in auto-creates app_user. C2: the Python desktop
+   agent scans folders/git → derived signals → `POST /api/signals` (device-key
+   Bearer auth) → Postgres; verified 8 signals uploaded, idempotent re-run, and
+   the egress guard hard-blocks oversized/raw-body payloads (422). Repo is git
+   (branch `master`). 19 tests pass (14 web node:test + 5 python agent).
 
 ## How to run it again (it's set up now)
 - DB: dedicated `vitae` role + db already created (password `vitae_dev_2026`,
@@ -46,12 +48,17 @@ Two tracks live in parallel (per user's "do both"):
 - Verified: typecheck, lint, production build (7 routes), 3 unit tests — all pass.
 
 ## Next action
-C1 is done. **Start C2** — the Python desktop agent: port the proven
-`spike-a/scan.py` + `redact.py` + `extract.py` into `apps/agent`, build derived
-`signal.payload` (metadata + capped, secret-scrubbed snippet — no raw bodies),
-and POST batches to a new `POST /api/signals` route on the web app, authed with a
-hashed **device API key** (web issues it; agent sends Bearer). Two modes:
-`--backfill` and `--watch`. (In parallel, user books the consultant demo.)
+C1 + C2 done. **Start C3** — the understanding worker (Python): poll
+`signal WHERE processed=false`, cluster by repo/folder/time, send derived
+(already-redacted) data to the cloud LLM, write `suggestion` rows + mark signals
+processed. **Reuse `spike-a/spike_a/reconstruct.py` wholesale** (clustering,
+version-merge, LLM adapters w/ retry, build_llm_payload). Runs as a loop/worker,
+NOT an HTTP endpoint (eng-review D1). Add an egress-guard assertion on the LLM
+payload too. (In parallel, user books the consultant demo.)
+
+To do a REAL backfill now: dashboard → Generate device key →
+`cd apps/agent && python3 -m vitae_agent backfill --root "D:\Catalyst::Company" --api http://localhost:3000 --key <key>`.
+Then C3 will turn those signals into project suggestions.
 
 ## Open items / known issues
 - **ROTATE the Groq API key** pasted in chat (`gsk_...26dPr`). Security.

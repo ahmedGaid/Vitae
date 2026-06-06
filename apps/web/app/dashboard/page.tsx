@@ -1,5 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import DeviceKeys from "./DeviceKeys";
 
 // Protected shell. Middleware already gates /dashboard, but we resolve the user
 // here to render their name and confirm the authed round-trip.
@@ -35,6 +36,8 @@ export default async function DashboardPage() {
           </code>{" "}
           returns your app_user row.
         </p>
+
+        <DeviceKeys />
       </div>
     </div>
   );

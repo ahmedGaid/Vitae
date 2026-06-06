@@ -150,9 +150,33 @@ export const signal = pgTable(
     payload: jsonb("payload").notNull(), // derived metadata + short snippet
     capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(),
     processed: boolean("processed").notNull().default(false),
+    // Stable per-user key for idempotent re-uploads (agent dedupe).
+    dedupeKey: text("dedupe_key").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("signal_user_unprocessed_idx").on(t.userId, t.processed)],
+  (t) => [
+    index("signal_user_unprocessed_idx").on(t.userId, t.processed),
+    unique("signal_user_dedupe_uq").on(t.userId, t.dedupeKey),
+  ],
+);
+
+// Long-lived, hashed API key the desktop agent uses to authenticate (Bearer).
+// Clerk sessions don't fit a non-browser agent (eng-review).
+export const deviceKey = pgTable(
+  "device_key",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: text("user_id").notNull().references(() => appUser.id),
+    name: text("name").notNull(),
+    keyHash: text("key_hash").notNull(), // sha-256 of the raw token; raw never stored
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revoked: boolean("revoked").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("device_key_hash_idx").on(t.keyHash),
+    index("device_key_user_idx").on(t.userId),
+  ],
 );
 
 export const suggestion = pgTable(
