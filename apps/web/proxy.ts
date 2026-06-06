@@ -9,6 +9,7 @@ const isPublicRoute = createRouteMatcher([
   "/sign-up(.*)",
   "/api/health",
   "/api/signals",
+  "/api/internal(.*)", // worker endpoints; authed by WORKER_SECRET, not Clerk
 ]);
 
 const isApiRoute = createRouteMatcher(["/api/(.*)"]);

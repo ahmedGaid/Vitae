@@ -21,12 +21,17 @@ python3 -m spike_a serve --projects out/projects.json    # http://127.0.0.1:8765
 Two tracks live in parallel (per user's "do both"):
 1. **Validation** — `DEMO_KIT.md` is ready to put the spike in front of one real
    consultant (the office-hours gate). Needs a named person + date.
-2. **Durable V1** — **C1 + C2 COMPLETE and verified end-to-end** on a real DB +
-   real Clerk auth. C1: sign-in auto-creates app_user. C2: the Python desktop
-   agent scans folders/git → derived signals → `POST /api/signals` (device-key
-   Bearer auth) → Postgres; verified 8 signals uploaded, idempotent re-run, and
-   the egress guard hard-blocks oversized/raw-body payloads (422). Repo is git
-   (branch `master`). 19 tests pass (14 web node:test + 5 python agent).
+2. **Durable V1** — **C1 + C2 + C3 COMPLETE and verified end-to-end** on a real
+   DB + real Clerk auth.
+   - C1: sign-in auto-creates app_user.
+   - C2: Python agent scans folders/git → derived signals → `POST /api/signals`
+     (device-key Bearer) → Postgres; idempotent; egress guard blocks raw bodies (422).
+   - C3: Python understanding worker pulls unprocessed signals from
+     `/api/internal/*` (WORKER_SECRET auth) → clusters → reconstruct (mock or LLM,
+     reuses spike `reconstruct.py`) → writes `suggestion` rows + marks signals
+     processed in one txn. Verified mock: 7 signals → 1 "Vitae Worker" project
+     suggestion w/ 5 evidence ids; idempotent re-run (0); bad secret → 403.
+   Repo is git (branch `master`). 27 tests pass (14 web + 5 agent + 8 worker).
 
 ## How to run it again (it's set up now)
 - DB: dedicated `vitae` role + db already created (password `vitae_dev_2026`,
@@ -48,17 +53,20 @@ Two tracks live in parallel (per user's "do both"):
 - Verified: typecheck, lint, production build (7 routes), 3 unit tests — all pass.
 
 ## Next action
-C1 + C2 done. **Start C3** — the understanding worker (Python): poll
-`signal WHERE processed=false`, cluster by repo/folder/time, send derived
-(already-redacted) data to the cloud LLM, write `suggestion` rows + mark signals
-processed. **Reuse `spike-a/spike_a/reconstruct.py` wholesale** (clustering,
-version-merge, LLM adapters w/ retry, build_llm_payload). Runs as a loop/worker,
-NOT an HTTP endpoint (eng-review D1). Add an egress-guard assertion on the LLM
-payload too. (In parallel, user books the consultant demo.)
+C1+C2+C3 done. **Start C4** — the review/approval queue (the trust mechanism):
+- API: `GET /api/suggestions?status=pending`, `POST /api/suggestions/{id}/approve`
+  (optional edited body), `POST /api/suggestions/{id}/reject`. Approve = create the
+  real `project` (+ `event`, `project_skill`) rows transactionally from the
+  proposed JSON, set status=approved. Reject = status=rejected, no rows.
+- UI: Next.js review page — card per suggestion (proposed project + evidence +
+  confidence) with approve / edit / reject. AI never writes a real record untouched.
+All Clerk-authed (per-user). Reuse the spike's curation UX as the mental model.
 
-To do a REAL backfill now: dashboard → Generate device key →
-`cd apps/agent && python3 -m vitae_agent backfill --root "D:\Catalyst::Company" --api http://localhost:3000 --key <key>`.
-Then C3 will turn those signals into project suggestions.
+THE FULL LOOP IS NOW DEMOABLE: dashboard → Generate device key →
+`cd apps/agent && python3 -m vitae_agent backfill --root "D:\Catalyst::Company" --api http://localhost:3000 --key <key>`
+then `cd apps/worker && python3 -m vitae_worker run --secret <WORKER_SECRET>`
+(add --llm + GROQ_API_KEY for real reconstruction) → suggestion rows in DB.
+C4 makes them reviewable in the UI; C5 shows approved ones on a timeline.
 
 ## Open items / known issues
 - **ROTATE the Groq API key** pasted in chat (`gsk_...26dPr`). Security.
