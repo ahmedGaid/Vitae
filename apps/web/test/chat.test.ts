@@ -10,6 +10,11 @@ import {
   fallbackAnswer,
   ChatError,
   NO_DATA_ANSWER,
+  SYSTEM_PROMPT,
+  CAREER_PROMPTS,
+  isChatIntent,
+  intentInstruction,
+  systemPromptFor,
   type ChatContext,
 } from "../lib/chat";
 
@@ -74,4 +79,36 @@ test("resolveCitations maps cited indices; falls back to all when none cited", (
 test("fallbackAnswer lists matches, or says no data when empty", () => {
   assert.equal(fallbackAnswer([]), NO_DATA_ANSWER);
   assert.match(fallbackAnswer([ctx("p1", "Billing")]), /\[1\] Billing/);
+});
+
+test("isChatIntent accepts known intents, rejects everything else", () => {
+  assert.equal(isChatIntent("leadership"), true);
+  assert.equal(isChatIntent("interview"), true);
+  assert.equal(isChatIntent("bogus"), false);
+  assert.equal(isChatIntent(""), false);
+  assert.equal(isChatIntent(undefined), false);
+  assert.equal(isChatIntent(42), false);
+});
+
+test("intentInstruction returns a clause for known intents, '' otherwise", () => {
+  assert.ok(intentInstruction("strongest").length > 0);
+  assert.equal(intentInstruction("nope"), "");
+  assert.equal(intentInstruction(undefined), "");
+});
+
+test("systemPromptFor folds intent focus onto the base prompt", () => {
+  assert.equal(systemPromptFor(undefined), SYSTEM_PROMPT, "no intent → base prompt unchanged");
+  assert.equal(systemPromptFor("bogus"), SYSTEM_PROMPT, "unknown intent → base prompt unchanged");
+  const tailored = systemPromptFor("leadership");
+  assert.ok(tailored.startsWith(SYSTEM_PROMPT), "always grounded by the base rules");
+  assert.match(tailored, /Focus for this question:/);
+  assert.match(tailored, /leadership|ownership/i);
+});
+
+test("CAREER_PROMPTS are well-formed and all carry valid intents", () => {
+  assert.ok(CAREER_PROMPTS.length >= 4);
+  for (const p of CAREER_PROMPTS) {
+    assert.ok(p.label && p.question, "label + question present");
+    assert.equal(isChatIntent(p.intent), true, `valid intent: ${p.intent}`);
+  }
 });

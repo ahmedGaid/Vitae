@@ -22,6 +22,27 @@
       "when": 1780770000000,
       "tag": "0002_fts_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1780851066883,
+      "tag": "0003_true_sauron",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1780928428385,
+      "tag": "0004_dizzy_bishop",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1780958727476,
+      "tag": "0005_conscious_bedlam",
+      "breakpoints": true
     }
   ]
 }

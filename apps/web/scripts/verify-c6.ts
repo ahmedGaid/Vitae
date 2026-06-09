@@ -31,12 +31,12 @@ async function main() {
   await db.transaction((tx) =>
     insertProject(tx, U, {
       name: "Oracle Billing Migration", description: "Migrated the billing module to a new Oracle EBS instance.",
-      category: "Company", skills: ["PL/SQL", "Oracle EBS"], dateStart: "2021-01-01", dateEnd: "2021-12-31",
+      category: "Company", role: "", company: "", tags: [], skills: ["PL/SQL", "Oracle EBS"], dateStart: "2021-01-01", dateEnd: "2021-12-31",
     }, { source: "ai_suggested", confidence: 0.8 }));
   await db.transaction((tx) =>
     insertProject(tx, U, {
       name: "Customer Portal", description: "Built a self-service customer portal.",
-      category: "Company", skills: ["React", "TypeScript"], dateStart: "2023-06-01", dateEnd: "2024-01-01",
+      category: "Company", role: "", company: "", tags: [], skills: ["React", "TypeScript"], dateStart: "2023-06-01", dateEnd: "2024-01-01",
     }, { source: "manual", confidence: null }));
 
   // 1) skill-driven retrieval: PL/SQL question finds ONLY the Oracle project

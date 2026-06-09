@@ -8,6 +8,8 @@ import { and, eq } from "drizzle-orm";
 import { suggestion } from "@/db/schema";
 import { mergeProposed, type Edits, type Proposed } from "@/lib/suggestion";
 import { insertProject } from "@/lib/project";
+import { collectVocabAdds, type VocabAdds } from "@/lib/vocabulary";
+import { addVocab, getLists } from "@/lib/vocabulary-store";
 import type { Db } from "@/lib/user";
 
 export class ApproveError extends Error {
@@ -23,6 +25,7 @@ export async function approveSuggestion(
   userId: string,
   suggestionId: string,
   edits: Edits = {},
+  add: VocabAdds = {},
 ): Promise<{ projectId: string; skills: number }> {
   const [sugg] = await db
     .select()
@@ -33,11 +36,20 @@ export async function approveSuggestion(
 
   const resolved = mergeProposed(sugg.proposed as Proposed, edits);
 
+  // Type-safe validation: rejects cross-type values (e.g. a skill typed into
+  // category) and collects the new values the user chose to save to their lists.
+  const lists = await getLists(db, userId);
+  const toAdd = collectVocabAdds(resolved, lists, add); // throws VocabConflictError (422)
+
   return db.transaction(async (tx) => {
     const projectId = await insertProject(tx, userId, resolved, {
       source: "ai_suggested",
       confidence: sugg.confidence,
+      evidence: sugg.evidence, // carry the provenance onto the project
     });
+    for (const { type, value } of toAdd) {
+      await addVocab(tx, userId, type, value);
+    }
     await tx.update(suggestion).set({ status: "approved" }).where(eq(suggestion.id, suggestionId));
     return { projectId, skills: resolved.skills.length };
   });

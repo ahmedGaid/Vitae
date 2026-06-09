@@ -36,7 +36,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
     client = WorkerClient(args.api, secret)
     try:
         totals = run_once(client, use_llm=args.llm, dry_run=args.dry_run,
-                          merge=not args.no_merge, limit=args.limit)
+                          merge=not args.no_merge, rollup=not args.no_rollup,
+                          limit=args.limit)
     except Exception as e:  # noqa: BLE001
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -69,6 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--llm", action="store_true", help="use the cloud LLM (needs a key)")
         sp.add_argument("--dry-run", action="store_true", help="print LLM payloads, write nothing")
         sp.add_argument("--no-merge", action="store_true", help="do not merge version/dup folders")
+        sp.add_argument("--no-rollup", action="store_true",
+                        help="do not roll sub-folders up into their top-level project")
         sp.add_argument("--limit", type=int, default=1000, help="max signals per pass")
         if name == "loop":
             sp.add_argument("--interval", type=int, default=30, help="seconds between passes")

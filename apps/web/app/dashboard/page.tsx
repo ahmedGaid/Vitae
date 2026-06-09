@@ -1,13 +1,13 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { and, eq, count } from "drizzle-orm";
 import { db } from "@/db";
-import { suggestion } from "@/db/schema";
-import DeviceKeys from "./DeviceKeys";
+import { event, project, suggestion } from "@/db/schema";
+import { Container, PageHeader } from "@/app/components/ui/Page";
+import DashboardContent from "./DashboardContent";
 
 // Protected shell. Middleware already gates /dashboard, but we resolve the user
-// here to render their name and confirm the authed round-trip.
+// here to render their name and the real state of their career memory.
 export default async function DashboardPage() {
   const { userId } = await auth();
   if (!userId) redirect("/sign-in");
@@ -21,51 +21,22 @@ export default async function DashboardPage() {
     .select({ pending: count() })
     .from(suggestion)
     .where(and(eq(suggestion.userId, userId), eq(suggestion.status, "pending")));
+  const [{ projects } = { projects: 0 }] = await db
+    .select({ projects: count() })
+    .from(project)
+    .where(eq(project.userId, userId));
+  const [{ events } = { events: 0 }] = await db
+    .select({ events: count() })
+    .from(event)
+    .where(eq(event.userId, userId));
 
   return (
-    <div className="flex flex-1 flex-col gap-6 px-6 py-12">
-      <div className="mx-auto w-full max-w-3xl">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Welcome, {name}.
-        </h1>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-          This is your Vitae dashboard shell (C1). Next milestones:
-        </p>
-        <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
-          <li>C2 — run the desktop agent to capture your files + git history.</li>
-          <li>C3 — the understanding worker turns signals into suggestions.</li>
-          <li>C4 — review &amp; approve suggestions.</li>
-          <li>C5 — your timeline.</li>
-          <li>C6 — ask your career questions.</li>
-        </ul>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <Link
-            href="/review"
-            className="flex items-center justify-between rounded-lg border border-black/[.08] p-4 transition-colors hover:bg-black/[.03] dark:border-white/[.145] dark:hover:bg-white/[.05]"
-          >
-            <span className="font-medium">Review queue</span>
-            <span className="text-sm text-zinc-500">
-              {pending > 0 ? `${pending} pending →` : "none →"}
-            </span>
-          </Link>
-          <Link
-            href="/timeline"
-            className="flex items-center justify-between rounded-lg border border-black/[.08] p-4 transition-colors hover:bg-black/[.03] dark:border-white/[.145] dark:hover:bg-white/[.05]"
-          >
-            <span className="font-medium">Timeline</span>
-            <span className="text-sm text-zinc-500">your work →</span>
-          </Link>
-          <Link
-            href="/chat"
-            className="flex items-center justify-between rounded-lg border border-black/[.08] p-4 transition-colors hover:bg-black/[.03] dark:border-white/[.145] dark:hover:bg-white/[.05] sm:col-span-2"
-          >
-            <span className="font-medium">Ask your career</span>
-            <span className="text-sm text-zinc-500">Q&amp;A over your timeline →</span>
-          </Link>
-        </div>
-
-        <DeviceKeys />
-      </div>
-    </div>
+    <Container size="lg" className="py-10">
+      <PageHeader
+        title={`Welcome, ${name}.`}
+        description="Your career memory — captured from your files, understood, and searchable."
+      />
+      <DashboardContent pending={pending} projects={projects} events={events} />
+    </Container>
   );
 }

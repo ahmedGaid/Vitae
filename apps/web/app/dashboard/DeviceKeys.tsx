@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useStyletron } from "baseui";
+import { Button } from "baseui/button";
+import { Tag } from "baseui/tag";
+import { Skeleton } from "baseui/skeleton";
 
 type KeyRow = {
   id: string;
@@ -11,10 +15,12 @@ type KeyRow = {
 };
 
 export default function DeviceKeys() {
+  const [css, theme] = useStyletron();
   const [keys, setKeys] = useState<KeyRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [freshKey, setFreshKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   async function load() {
     const res = await fetch("/api/devices");
@@ -49,57 +55,79 @@ export default function DeviceKeys() {
   }
 
   return (
-    <section className="mt-8 rounded-lg border border-black/[.08] p-5 dark:border-white/[.145]">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Desktop agent keys</h2>
-        <button
-          onClick={createKey}
-          disabled={creating}
-          className="h-9 rounded-full bg-foreground px-4 text-sm text-background transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          {creating ? "Generating…" : "Generate device key"}
-        </button>
+    <div
+      className={css({
+        backgroundColor: theme.colors.backgroundPrimary,
+        border: `1px solid ${theme.colors.borderOpaque}`,
+        borderRadius: "14px",
+        padding: "20px",
+        display: "flex",
+        flexDirection: "column",
+        gap: "16px",
+      })}
+    >
+      <div className={css({ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" })}>
+        <div className={css({ ...theme.typography.ParagraphSmall, color: theme.colors.contentSecondary })}>
+          Generate a key, then run the agent on a folder or repo to capture it.
+        </div>
+        <Button size="compact" onClick={createKey} isLoading={creating}>
+          Generate key
+        </Button>
       </div>
 
       {freshKey && (
-        <div className="mt-4 rounded-md bg-amber-50 p-3 text-sm dark:bg-amber-950/40">
-          <p className="font-medium text-amber-900 dark:text-amber-200">
-            Copy this now — it won&apos;t be shown again:
-          </p>
-          <code className="mt-2 block break-all rounded bg-black/[.06] p-2 font-mono text-xs dark:bg-white/[.08]">
-            {freshKey}
-          </code>
-          <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">
-            Run the agent:{" "}
-            <code className="font-mono">
-              python -m vitae_agent backfill --root &quot;C:\path&quot; --api
-              http://localhost:3000 --key {"<paste>"}
+        <div className={css({ borderRadius: "8px", border: `1px solid ${theme.colors.warning}`, padding: "12px" })}>
+          <div className={css({ ...theme.typography.LabelSmall })}>Copy this now — it won&apos;t be shown again.</div>
+          <div className={css({ display: "flex", alignItems: "center", gap: "8px", marginTop: "8px" })}>
+            <code className={css({ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", backgroundColor: theme.colors.backgroundSecondary, borderRadius: "6px", padding: "6px 8px", ...theme.typography.LabelXSmall, fontFamily: "monospace" })}>
+              {freshKey}
             </code>
-          </p>
+            <Button
+              size="mini"
+              kind="secondary"
+              onClick={() => {
+                navigator.clipboard?.writeText(freshKey);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+            >
+              {copied ? "Copied" : "Copy"}
+            </Button>
+          </div>
         </div>
       )}
 
-      <div className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">
-        {loading ? (
-          <p>Loading…</p>
-        ) : keys.length === 0 ? (
-          <p>No keys yet. Generate one to connect the desktop agent.</p>
-        ) : (
-          <ul className="divide-y divide-black/[.06] dark:divide-white/[.1]">
-            {keys.map((k) => (
-              <li key={k.id} className="flex items-center justify-between py-2">
-                <span>{k.name}</span>
-                <span className="text-xs text-zinc-500">
-                  {k.lastUsedAt
-                    ? `last used ${new Date(k.lastUsedAt).toLocaleString()}`
-                    : "never used"}
-                  {k.revoked ? " · revoked" : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
+      {loading ? (
+        <Skeleton rows={2} height="32px" animation overrides={{ Row: { style: { marginBottom: "8px" } } }} />
+      ) : keys.length === 0 ? (
+        <div className={css({ ...theme.typography.ParagraphSmall, color: theme.colors.contentSecondary })}>
+          No keys yet. Generate one to connect the desktop agent.
+        </div>
+      ) : (
+        <ul className={css({ margin: 0, padding: 0, listStyle: "none" })}>
+          {keys.map((k) => (
+            <li
+              key={k.id}
+              className={css({
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+                padding: "10px 0",
+                borderTop: `1px solid ${theme.colors.borderOpaque}`,
+              })}
+            >
+              <span className={css({ display: "flex", alignItems: "center", gap: "8px", ...theme.typography.LabelSmall })}>
+                {k.name}
+                {k.revoked && <Tag closeable={false} kind="negative">revoked</Tag>}
+              </span>
+              <span className={css({ ...theme.typography.LabelXSmall, color: theme.colors.contentTertiary })}>
+                {k.lastUsedAt ? `last used ${new Date(k.lastUsedAt).toLocaleDateString()}` : "never used"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

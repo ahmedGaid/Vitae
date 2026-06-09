@@ -113,6 +113,45 @@ def merge_version_clusters(clusters: list[dict],
     return out
 
 
+def rollup_to_toplevel(clusters: list[dict]) -> list[dict]:
+    """Collapse sub-folder clusters into their top-level project folder.
+
+    A deeper scan depth (e.g. --depth 2) splits one project into a parent plus a
+    cluster per sub-folder ("App", "App/Docs", "App/Services", ...). Group by the
+    FIRST path component of the cluster name and merge each multi-member group
+    into one project named by that component. Single-member groups (genuinely
+    separate top-level folders) are left untouched. The sub-folder structure is
+    not lost: build_breakdown() turns it into the workstream tree under the
+    rolled-up project.
+    """
+    groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for c in clusters:
+        top = next((s for s in re.split(r"[\\/]", c["name"]) if s), c["name"])
+        groups[(c.get("category", "Company"), top)].append(c)
+
+    out: list[dict] = []
+    for (cat, top), members in groups.items():
+        if len(members) == 1:
+            out.append(members[0])
+            continue
+        members.sort(key=lambda c: c["name"])
+        files: list[dict] = []
+        commits: list[dict] = []
+        for m in members:
+            files += m["files"]
+            commits += m["commits"]
+        out.append({
+            "repo": members[0]["repo"],
+            "name": top,
+            "category": cat,
+            "files": files,
+            "commits": commits,
+            "versions": [m["name"] for m in members],
+        })
+    out.sort(key=lambda c: len(c["files"]), reverse=True)
+    return out
+
+
 def _dates(cluster_obj: dict) -> tuple[str, str]:
     whens = [f["when"] for f in cluster_obj["files"]]
     whens += [c["when"] for c in cluster_obj["commits"]]

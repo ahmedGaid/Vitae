@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import {
-  ClerkProvider,
-  Show,
-  SignInButton,
-  UserButton,
-} from "@clerk/nextjs";
-import Link from "next/link";
+import { ClerkProvider } from "@clerk/nextjs";
+import { NavBar } from "./components/NavBar";
+import { ToastProvider } from "./components/ui/Toast";
+import BaseWebProvider from "./components/BaseWebProvider";
+import ClientErrorReporter from "./components/ClientErrorReporter";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -32,36 +30,26 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-zinc-50 dark:bg-black">
+      <body className="flex min-h-full flex-col bg-background text-foreground">
+        {/* Set the .dark class before paint so the shell never flashes the wrong
+            theme. Mirrors BaseWebProvider's resolution (saved pref, else system). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var p=localStorage.getItem('vitae-theme');var d=p==='dark'||((p===null||p==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();",
+          }}
+        />
         <ClerkProvider>
-          <header className="flex items-center justify-between border-b border-black/[.08] px-6 py-3 dark:border-white/[.145]">
-            <Link href="/" className="font-semibold tracking-tight">
-              Vitae
-            </Link>
-            <nav className="flex items-center gap-4 text-sm">
-              <Show when="signed-in">
-                <Link href="/chat" className="hover:underline">
-                  Ask
-                </Link>
-                <Link href="/timeline" className="hover:underline">
-                  Timeline
-                </Link>
-                <Link href="/review" className="hover:underline">
-                  Review
-                </Link>
-                <Link href="/dashboard" className="hover:underline">
-                  Dashboard
-                </Link>
-                <UserButton />
-              </Show>
-              <Show when="signed-out">
-                <SignInButton mode="modal" />
-              </Show>
-            </nav>
-          </header>
-          {children}
+          <BaseWebProvider>
+            <ToastProvider>
+              <NavBar />
+              <main className="flex flex-1 flex-col">{children}</main>
+              <ClientErrorReporter />
+            </ToastProvider>
+          </BaseWebProvider>
         </ClerkProvider>
       </body>
     </html>

@@ -18,6 +18,13 @@ SENSITIVE_NAMES = {
     "credentials", "secrets", ".npmrc", ".pgpass", ".htpasswd",
 }
 SENSITIVE_EXTS = {".pem", ".key", ".pfx", ".p12", ".keystore", ".jks"}
+# Substrings that mark a file as credential-bearing regardless of extension —
+# e.g. db_credentials.json, prod.secrets.yaml, my.env.bak. Exact-name matching
+# missed these and leaked base64 DB creds in a real spike dry run.
+SENSITIVE_NAME_TOKENS = (
+    "credential", "secret", "password", "passwd", "apikey", "api_key",
+    "id_rsa", "id_dsa", ".env",
+)
 
 # (label, pattern). Order matters: more specific first.
 _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -31,6 +38,16 @@ _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("env_secret", re.compile(
         r"(?im)^[A-Z0-9_]*(?:SECRET|PASSWORD|PASSWD|TOKEN|API[_-]?KEY|"
         r"PRIVATE[_-]?KEY|ACCESS[_-]?KEY)[A-Z0-9_]*\s*[=:]\s*\S+")),
+    # Structured "key": "value" secrets (JSON/YAML). Encoding-agnostic: redacts
+    # the value whether it is plaintext, base64, or anything else — this is what
+    # caught the base64-encoded DB password the regexes above all walked past.
+    ("secret_kv", re.compile(
+        r"""(?im)["']?(?:password|passwd|pwd|client[_-]?secret|secret[_-]?key|"""
+        r"""private[_-]?key|access[_-]?key|api[_-]?key|secret|token)["']?"""
+        r"""\s*[:=]\s*["']?[^\s,"'{}()]+""")),
+    # Base64 blob with padding — strongly indicates encoded binary/secret, not a
+    # normal identifier (words don't end in '='). Defence-in-depth for snippets.
+    ("base64_blob", re.compile(r"\b[A-Za-z0-9+/]{20,}={1,2}")),
     ("long_hex_token", re.compile(r"\b[0-9a-fA-F]{32,}\b")),
     ("email", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")),
 ]
@@ -48,7 +65,10 @@ class RedactionResult:
 
 def is_sensitive_file(name: str, ext: str) -> bool:
     """True if we should NOT snippet this file's content at all."""
-    return name.lower() in SENSITIVE_NAMES or ext.lower() in SENSITIVE_EXTS
+    low = name.lower()
+    if low in SENSITIVE_NAMES or ext.lower() in SENSITIVE_EXTS:
+        return True
+    return any(tok in low for tok in SENSITIVE_NAME_TOKENS)
 
 
 def redact(text: str) -> RedactionResult:

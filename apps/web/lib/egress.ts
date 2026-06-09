@@ -52,10 +52,15 @@ export function checkSignal(sig: unknown): GuardResult {
     if (typeof snippet !== "string") {
       return { ok: false, reason: "snippet must be a string" };
     }
-    if (snippet.length > SNIPPET_CAP) {
+    // Count Unicode code points, not UTF-16 units: the agent caps the snippet
+    // with Python slicing (code points), so `string.length` (UTF-16) would
+    // over-count any snippet containing non-BMP chars (emoji/CJK) and falsely
+    // reject a conforming payload. Both sides must measure the cap identically.
+    const length = [...snippet].length;
+    if (length > SNIPPET_CAP) {
       return {
         ok: false,
-        reason: `snippet exceeds cap (${snippet.length} > ${SNIPPET_CAP})`,
+        reason: `snippet exceeds cap (${length} > ${SNIPPET_CAP})`,
       };
     }
   }

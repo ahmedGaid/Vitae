@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from vitae_agent.scanner import SNIPPET_CAP, scan_root, read_snippet  # noqa: E402
+from vitae_agent.redact import redact  # noqa: E402
 
 
 def make_tree(root: Path):
@@ -17,6 +18,10 @@ def make_tree(root: Path):
     (root / "proj" / ".env").write_text("DB_PASSWORD=supersecret123\n", encoding="utf-8")
     (root / "proj" / "creds.txt").write_text(
         "host=db connection postgres://u:p@host/db AKIAIOSFODNN7EXAMPLE\n", encoding="utf-8")
+    # Real leak shape: a credentials JSON whose values are base64-encoded.
+    (root / "proj" / "db_credentials.json").write_text(
+        '{"host": "MTcyLjE3Mi4zMS45MS4xOQ==", "password": "YXBwc2A="}\n',
+        encoding="utf-8")
 
 
 class TestScanner(unittest.TestCase):
@@ -44,6 +49,22 @@ class TestScanner(unittest.TestCase):
         self.assertNotIn("AKIAIOSFODNN7EXAMPLE", snippet)
         self.assertNotIn("postgres://u:p@host", snippet)
         self.assertIn("[REDACTED:", snippet)
+
+    def test_credentials_file_withheld_by_substring(self):
+        # Exact-name matching missed this; substring match must catch it so the
+        # base64 DB creds inside never enter a payload.
+        snippet, _ = read_snippet(
+            self.tmp / "proj" / "db_credentials.json", ".json", "db_credentials.json")
+        self.assertIn("withheld", snippet)
+        self.assertNotIn("YXBwc2A=", snippet)
+        self.assertNotIn("MTcyLjE3Mi4zMS45MS4xOQ==", snippet)
+
+    def test_redact_net_catches_base64_secrets(self):
+        # Defence-in-depth for the same shape embedded in a non-credential file.
+        r = redact('"host": "MTcyLjE3Mi4zMS45MS4xOQ==", "password": "YXBwc2A="')
+        self.assertNotIn("YXBwc2A=", r.text)                 # secret_kv
+        self.assertNotIn("MTcyLjE3Mi4zMS45MS4xOQ==", r.text)  # base64_blob
+        self.assertGreater(r.total, 0)
 
     def test_dedupe_key_stable_and_unique(self):
         a, _ = scan_root(str(self.tmp), "Company")

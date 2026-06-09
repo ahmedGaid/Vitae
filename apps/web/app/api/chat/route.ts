@@ -8,10 +8,11 @@ import {
   fallbackAnswer,
   ChatError,
   NO_DATA_ANSWER,
-  SYSTEM_PROMPT,
+  systemPromptFor,
 } from "@/lib/chat";
-import { retrieveContexts } from "@/lib/retrieval";
-import { llmComplete, resolveLlmConfig } from "@/lib/llm";
+import { retrieveContexts, retrieveRecentProjects } from "@/lib/retrieval";
+import { llmComplete } from "@/lib/llm";
+import { getUserLlmConfig } from "@/lib/llm-key";
 
 /**
  * Career Q&A: retrieve the user's relevant projects via Postgres FTS, ground the
@@ -23,22 +24,31 @@ export async function POST(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
 
   let question: string;
+  let intent: unknown;
   try {
-    const body = (await req.json()) as { question?: unknown };
+    const body = (await req.json()) as { question?: unknown; intent?: unknown };
     question = validateQuestion(body?.question);
+    intent = body?.intent; // optional; unknown values are ignored downstream
   } catch (e) {
     if (e instanceof ChatError) return NextResponse.json({ error: e.message }, { status: e.status });
     return NextResponse.json({ error: "invalid JSON" }, { status: 400 });
   }
 
-  const contexts = await retrieveContexts(db, userId, question);
+  // Specific keyword match first; if nothing matches (broad/overview questions
+  // like "summarize my career" have no searchable keywords), fall back to the
+  // user's recent projects so the answer is still grounded in real work.
+  let contexts = await retrieveContexts(db, userId, question);
+  if (contexts.length === 0) {
+    contexts = await retrieveRecentProjects(db, userId);
+  }
 
-  // Grounding guarantee: nothing retrieved -> say so, never call the LLM.
+  // Grounding guarantee: the user genuinely has no projects -> say so, never
+  // call the LLM (no hallucination).
   if (contexts.length === 0) {
     return NextResponse.json({ answer: NO_DATA_ANSWER, citations: [], method: "no-data" });
   }
 
-  const cfg = resolveLlmConfig();
+  const cfg = await getUserLlmConfig(db, userId);
   if (!cfg) {
     // No API key: extractive answer straight from the matched projects.
     return NextResponse.json({
@@ -51,7 +61,7 @@ export async function POST(req: NextRequest) {
   let answer: string;
   try {
     answer = await llmComplete(
-      { system: SYSTEM_PROMPT, user: buildChatPrompt(question, contexts) },
+      { system: systemPromptFor(intent), user: buildChatPrompt(question, contexts) },
       cfg,
     );
   } catch {

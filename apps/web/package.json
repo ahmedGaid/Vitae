@@ -14,15 +14,21 @@
     "test": "node --test --import tsx ./test/*.test.ts",
     "verify:c4": "tsx --env-file=.env.local scripts/verify-c4.ts",
     "verify:c5": "tsx --env-file=.env.local scripts/verify-c5.ts",
-    "verify:c6": "tsx --env-file=.env.local scripts/verify-c6.ts"
+    "verify:c6": "tsx --env-file=.env.local scripts/verify-c6.ts",
+    "verify:settings": "tsx --env-file=.env.local scripts/verify-settings.ts",
+    "verify:cv": "tsx --env-file=.env.local scripts/verify-cv.ts",
+    "backfill:evidence": "tsx --env-file=.env.local scripts/backfill-evidence.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.4.3",
+    "baseui": "^16.1.1",
     "drizzle-orm": "^0.45.2",
     "next": "16.2.7",
     "postgres": "^3.4.9",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "styletron-engine-atomic": "^1.6.2",
+    "styletron-react": "^6.1.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

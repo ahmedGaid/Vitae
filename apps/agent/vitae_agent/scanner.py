@@ -59,6 +59,15 @@ def _dedupe(*parts: str) -> str:
     return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()[:40]
 
 
+def _mostly_unreadable(text: str) -> bool:
+    """True if the text is mostly non-printable — e.g. CID-font PDF extraction
+    yields glyph-index garbage. We must not snippet (or egress) binary noise."""
+    if not text:
+        return False
+    readable = sum(ch.isprintable() or ch in "\n\r\t " for ch in text)
+    return readable / len(text) < 0.85
+
+
 def read_snippet(path: Path, ext: str, name: str) -> tuple[str, int]:
     """Capped, redacted snippet. Returns (snippet, redaction_count).
 
@@ -77,6 +86,8 @@ def read_snippet(path: Path, ext: str, name: str) -> tuple[str, int]:
             return "", 0
     else:
         return "", 0
+    if _mostly_unreadable(raw):
+        return "[UNREADABLE — snippet withheld]", 0
     result = redact(raw[: SNIPPET_CAP * 2])
     return result.text[:SNIPPET_CAP], result.total
 

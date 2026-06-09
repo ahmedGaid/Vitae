@@ -29,12 +29,12 @@ async function main() {
   // older + newer project, each via the shared helper (so each writes an event)
   const olderId = await db.transaction((tx) =>
     insertProject(tx, U, {
-      name: "Older Project", description: "", category: "Company",
+      name: "Older Project", description: "", category: "Company", role: "", company: "", tags: [],
       skills: ["SQL", "PL/SQL"], dateStart: "2021-01-01", dateEnd: "2021-12-31",
     }, { source: "ai_suggested", confidence: 0.7 }));
   const newerId = await db.transaction((tx) =>
     insertProject(tx, U, {
-      name: "Newer Project", description: "", category: "Company",
+      name: "Newer Project", description: "", category: "Company", role: "", company: "", tags: [],
       skills: ["React"], dateStart: "2023-06-01", dateEnd: "2024-01-01",
     }, { source: "manual", confidence: null }));
 

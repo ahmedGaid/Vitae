@@ -89,12 +89,15 @@ def _project_to_suggestion(project: dict, signal_ids: list[str]) -> dict:
 
 
 def build_suggestions_for_user(db_signals: list[dict], use_llm: bool,
-                               dry_run: bool, merge: bool) -> list[dict]:
+                               dry_run: bool, merge: bool,
+                               rollup: bool = True) -> list[dict]:
     """Cluster + reconstruct one user's signals into suggestion dicts."""
     mapped = [m for m in (to_cluster_signal(s) for s in db_signals) if m]
     clusters = rec.cluster(mapped)
     if merge:
         clusters = rec.merge_version_clusters(clusters)
+    if rollup:
+        clusters = rec.rollup_to_toplevel(clusters)
 
     suggestions: list[dict] = []
     for c in clusters:
@@ -112,7 +115,7 @@ def build_suggestions_for_user(db_signals: list[dict], use_llm: bool,
 
 
 def run_once(client: WorkerClient, use_llm: bool = False, dry_run: bool = False,
-             merge: bool = True, limit: int = 1000) -> dict:
+             merge: bool = True, rollup: bool = True, limit: int = 1000) -> dict:
     """One pass: fetch unprocessed signals, produce suggestions per user, post back."""
     signals = client.fetch_unprocessed(limit=limit)
     by_user: dict[str, list[dict]] = defaultdict(list)
@@ -122,7 +125,7 @@ def run_once(client: WorkerClient, use_llm: bool = False, dry_run: bool = False,
     print(f"Fetched {len(signals)} unprocessed signals across {len(by_user)} user(s).")
     totals = {"users": 0, "suggestions": 0, "processed": 0}
     for user_id, user_sigs in by_user.items():
-        suggestions = build_suggestions_for_user(user_sigs, use_llm, dry_run, merge)
+        suggestions = build_suggestions_for_user(user_sigs, use_llm, dry_run, merge, rollup)
         print(f"  {user_id}: {len(user_sigs)} signals -> {len(suggestions)} suggestion(s)"
               + (" [dry-run]" if dry_run else ""))
         if dry_run:

@@ -26,6 +26,18 @@ test("accepts a snippet exactly at the cap", () => {
   assert.equal(checkSignal(good({ snippet: "x".repeat(SNIPPET_CAP) })).ok, true);
 });
 
+test("counts code points, not UTF-16 units, at the cap", () => {
+  // A real backfill rejected conforming snippets because emoji/CJK count as 2
+  // UTF-16 units. SNIPPET_CAP non-BMP chars = SNIPPET_CAP code points (1000
+  // UTF-16 units) and must be accepted.
+  const astral = "😀".repeat(SNIPPET_CAP);
+  assert.equal([...astral].length, SNIPPET_CAP);
+  assert.equal(checkSignal(good({ snippet: astral })).ok, true);
+  // One code point over the cap is still rejected.
+  const over = "😀".repeat(SNIPPET_CAP + 1);
+  assert.equal(checkSignal(good({ snippet: over })).ok, false);
+});
+
 test("rejects forbidden full-body fields", () => {
   for (const k of ["content", "body", "raw", "fileBytes"]) {
     const r = checkSignal(good({ [k]: "whole file..." }));

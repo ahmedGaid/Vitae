@@ -27,6 +27,9 @@ export type ChatContext = {
   skills: string[];
   dateStart: string | null;
   dateEnd: string | null;
+  /** Short provenance string ("212 commits · 37 documents") so the model can
+   *  reason about scale/complexity, not just topic. Optional. */
+  evidence?: string | null;
 };
 
 export type Citation = { index: number; projectId: string; name: string };
@@ -103,7 +106,8 @@ export function buildChatPrompt(question: string, contexts: ChatContext[]): stri
       c.dateStart || c.dateEnd ? ` (${c.dateStart ?? "?"} → ${c.dateEnd ?? "present"})` : "";
     const skills = c.skills.length ? ` Skills: ${c.skills.join(", ")}.` : "";
     const desc = c.description ? ` ${c.description}` : "";
-    return `[${n}] ${c.name}${dates}.${desc}${skills}`;
+    const ev = c.evidence ? ` Evidence: ${c.evidence}.` : "";
+    return `[${n}] ${c.name}${dates}.${desc}${skills}${ev}`;
   });
   return `EVIDENCE:\n${lines.join("\n")}\n\nQUESTION: ${question}`;
 }
@@ -138,6 +142,52 @@ export function resolveCitations(answer: string, contexts: ChatContext[]): Citat
     projectId: contexts[n - 1].projectId,
     name: contexts[n - 1].name,
   }));
+}
+
+/**
+ * "Ask My Career" intents. Each curated prompt maps to an optional intent that
+ * sharpens the LLM's focus (the grounding rules are unchanged — only the lens
+ * differs). Intents are invisible on the extractive fallback, which just lists
+ * matched projects; they activate once an LLM key is configured.
+ */
+export type ChatIntent = "strongest" | "leadership" | "tech" | "linkedin" | "interview";
+
+const INTENT_INSTRUCTIONS: Record<ChatIntent, string> = {
+  strongest:
+    "Identify the single strongest project in the evidence and justify it with concrete signals (scope, skills, duration). If it's a close call, say which two and why.",
+  leadership:
+    "Focus on evidence of leadership, ownership, or initiative. If the evidence doesn't clearly show it, say so plainly rather than inferring.",
+  tech:
+    "Summarize the technologies and skills that recur across the projects, noting which appear most often and where.",
+  linkedin:
+    "Suggest 2-3 concise, factual highlights suitable for a LinkedIn profile — each tied to a specific cited project, no embellishment.",
+  interview:
+    "Produce concise talking points, grouped by the most relevant cited projects, that the user could speak to in an interview.",
+};
+
+/** The chips shown on the Ask front door. `intent` tailors the prompt; the CV
+ *  entry point is a link handled in the UI, not a question, so it's not here. */
+export const CAREER_PROMPTS: { label: string; question: string; intent: ChatIntent }[] = [
+  { label: "My strongest work", question: "What is my strongest project, and why?", intent: "strongest" },
+  { label: "Proof of leadership", question: "Which projects show leadership or ownership?", intent: "leadership" },
+  { label: "Most-used skills", question: "Which technologies and skills recur across my projects?", intent: "tech" },
+  { label: "LinkedIn highlights", question: "What recent work should I highlight on LinkedIn?", intent: "linkedin" },
+  { label: "Interview prep", question: "Help me prepare to talk about my recent work in an interview.", intent: "interview" },
+];
+
+export function isChatIntent(v: unknown): v is ChatIntent {
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(INTENT_INSTRUCTIONS, v);
+}
+
+/** Extra system-prompt clause for an intent, or "" when none/unknown. */
+export function intentInstruction(intent: unknown): string {
+  return isChatIntent(intent) ? INTENT_INSTRUCTIONS[intent] : "";
+}
+
+/** Compose the system prompt for a turn, folding in any intent focus. */
+export function systemPromptFor(intent?: unknown): string {
+  const extra = intentInstruction(intent);
+  return extra ? `${SYSTEM_PROMPT}\n\nFocus for this question: ${extra}` : SYSTEM_PROMPT;
 }
 
 /**

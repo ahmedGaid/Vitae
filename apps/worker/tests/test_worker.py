@@ -8,6 +8,7 @@ from vitae_worker import worker  # noqa: E402
 from vitae_worker.worker import (  # noqa: E402
     SNIPPET_CAP, assert_payload_safe, build_suggestions_for_user, to_cluster_signal,
 )
+from vitae_worker.reconstruct import rollup_to_toplevel  # noqa: E402
 
 
 def file_sig(sid, repo, cluster, name, ext=".py", snippet="x", cat="Company"):
@@ -81,6 +82,66 @@ class TestBuildSuggestions(unittest.TestCase):
     def test_dry_run_emits_nothing(self):
         sigs = [file_sig("s1", "r", "P", "a.py"), file_sig("s2", "r", "P", "b.py")]
         self.assertEqual(build_suggestions_for_user(sigs, False, dry_run=True, merge=True), [])
+
+
+def _clu(name, n_files, cat="Company"):
+    return {"repo": "r", "name": name, "category": cat,
+            "files": [{"id": f"{name}-{i}"} for i in range(n_files)], "commits": []}
+
+
+class TestRollup(unittest.TestCase):
+    def test_subfolders_collapse_into_top_level(self):
+        clusters = [
+            _clu("Data Cleansing Tool", 2),
+            _clu("Data Cleansing Tool/Docs", 3),
+            _clu("Data Cleansing Tool/Services", 4),
+        ]
+        out = rollup_to_toplevel(clusters)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["name"], "Data Cleansing Tool")
+        self.assertEqual(len(out[0]["files"]), 9)  # all files aggregated
+        self.assertEqual(set(out[0]["versions"]),
+                         {"Data Cleansing Tool", "Data Cleansing Tool/Docs",
+                          "Data Cleansing Tool/Services"})
+
+    def test_separate_top_level_folders_untouched(self):
+        clusters = [_clu("ProjA", 2), _clu("ProjB", 2)]
+        out = rollup_to_toplevel(clusters)
+        self.assertEqual({c["name"] for c in out}, {"ProjA", "ProjB"})
+
+    def test_category_scopes_rollup(self):
+        # same top-level name under different categories stays separate
+        clusters = [_clu("App", 2, cat="Company"), _clu("App/x", 2, cat="Freelance")]
+        out = rollup_to_toplevel(clusters)
+        self.assertEqual(len(out), 2)
+
+
+class TestRollupViaBuild(unittest.TestCase):
+    def _depth2_signals(self):
+        return [
+            file_sig("s1", "repoA", "App", "a.py"),
+            file_sig("s2", "repoA", "App", "b.py"),
+            file_sig("s3", "repoA", "App/Docs", "c.md", ext=".md"),
+            file_sig("s4", "repoA", "App/Docs", "d.md", ext=".md"),
+            file_sig("s5", "repoA", "App/Services", "e.py"),
+            file_sig("s6", "repoA", "App/Services", "f.py"),
+            file_sig("s7", "repoA", "Other", "g.py"),
+            file_sig("s8", "repoA", "Other", "h.py"),
+        ]
+
+    def test_rollup_on_yields_one_project_per_top_level(self):
+        out = build_suggestions_for_user(self._depth2_signals(), use_llm=False,
+                                         dry_run=False, merge=True, rollup=True)
+        names = sorted(s["proposed"]["name"] for s in out)
+        self.assertEqual(len(out), 2)  # App (+subfolders) and Other
+        app = next(s for s in out if "App" in s["proposed"]["name"] or s["proposed"]["name"] == "App")
+        self.assertEqual(set(app["evidence"]["signal_ids"]),
+                         {"s1", "s2", "s3", "s4", "s5", "s6"})
+
+    def test_rollup_off_keeps_fragments(self):
+        out = build_suggestions_for_user(self._depth2_signals(), use_llm=False,
+                                         dry_run=False, merge=True, rollup=False)
+        self.assertEqual(len(out), 4)  # App, App/Docs, App/Services, Other
 
 
 if __name__ == "__main__":

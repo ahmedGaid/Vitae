@@ -1,6 +1,7 @@
+import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { Container, PageHeader } from "@/app/components/ui/Page";
 import Timeline from "./Timeline";
 
 export default async function TimelinePage() {
@@ -8,14 +9,16 @@ export default async function TimelinePage() {
   if (!userId) redirect("/sign-in");
 
   return (
-    <div className="flex flex-1 flex-col px-6 py-12">
-      <div className="mx-auto w-full max-w-3xl">
-        <div className="mb-6 flex items-center justify-between">
-          <h1 className="text-2xl font-semibold tracking-tight">Your timeline</h1>
-          <Link href="/dashboard" className="text-sm hover:underline">← Dashboard</Link>
-        </div>
-        <Timeline />
+    <Container className="py-10">
+      <PageHeader
+        title="Your timeline"
+        description="Everything you've approved, newest first. Open a project for its full detail."
+      />
+      <div className="mt-6">
+        <Suspense fallback={null}>
+          <Timeline />
+        </Suspense>
       </div>
-    </div>
+    </Container>
   );
 }

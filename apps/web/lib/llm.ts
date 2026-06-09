@@ -42,6 +42,32 @@ export function resolveLlmConfig(env: NodeJS.ProcessEnv = process.env): LlmConfi
   return null;
 }
 
+// Provider detection by key prefix (sk-ant- before sk- so Anthropic wins).
+const KEY_PREFIXES: { prefix: string; provider: LlmProvider }[] = [
+  { prefix: "sk-ant-", provider: "anthropic" },
+  { prefix: "gsk_", provider: "groq" },
+  { prefix: "sk-", provider: "openai" },
+];
+
+/** Guess the provider from an API key's prefix; null if unrecognized. */
+export function detectProvider(key: string): LlmProvider | null {
+  const k = key.trim();
+  for (const { prefix, provider } of KEY_PREFIXES) if (k.startsWith(prefix)) return provider;
+  return null;
+}
+
+/** Build a config from a raw key (+ optional explicit provider / model). */
+export function llmConfigFromKey(
+  key: string,
+  provider?: LlmProvider,
+  override?: string,
+): LlmConfig | null {
+  const k = key.trim();
+  const p = provider ?? detectProvider(k);
+  if (!k || !p) return null;
+  return { provider: p, model: override || DEFAULT_MODELS[p], key: k };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**

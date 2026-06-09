@@ -6,8 +6,9 @@
     python3 -m spike_a render --projects projects.json --out timeline.html
 
 Default is OFFLINE mock mode: nothing leaves your machine. --llm sends derived,
-secret-redacted signals to a cloud LLM (needs ANTHROPIC_API_KEY or OPENAI_API_KEY).
---dry-run prints exactly what WOULD be sent, without sending.
+secret-redacted signals to a cloud LLM (needs GROQ_API_KEY, ANTHROPIC_API_KEY, or
+OPENAI_API_KEY — checked in that order). --dry-run prints exactly what WOULD be
+sent, without sending.
 """
 
 from __future__ import annotations

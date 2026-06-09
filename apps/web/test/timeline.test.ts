@@ -33,3 +33,18 @@ test("from/to parse to dates; invalid -> null", () => {
   assert.equal(f.from?.getUTCFullYear(), 2024);
   assert.equal(f.to, null);
 });
+
+test("project/company/skill: valid uuid passes, junk ignored", () => {
+  const uuid = "11111111-2222-3333-4444-555555555555";
+  const f = parseTimelineFilters(getter({ projectId: uuid, companyId: "not-a-uuid", skillId: uuid }));
+  assert.equal(f.projectId, uuid);
+  assert.equal(f.companyId, null, "non-uuid rejected (no injection surface)");
+  assert.equal(f.skillId, uuid);
+});
+
+test("entity filters default to null", () => {
+  const f = parseTimelineFilters(getter({}));
+  assert.equal(f.projectId, null);
+  assert.equal(f.companyId, null);
+  assert.equal(f.skillId, null);
+});

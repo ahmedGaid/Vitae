@@ -34,3 +34,10 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# Dev/tooling local state
+apps/web/.devlog.*
+.impeccable/
+
+# Large binaries — keep out of git
+*.zip

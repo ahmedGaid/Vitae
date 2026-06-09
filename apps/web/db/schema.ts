@@ -54,10 +54,17 @@ export const project = pgTable("project", {
   companyId: uuid("company_id").references(() => company.id),
   name: text("name").notNull(),
   description: text("description"),
+  category: text("category"), // controlled value from user_vocabulary (denormalized)
+  role: text("role"), // the user's role on this project (controlled)
+  tags: text("tags").array(), // controlled tag values (denormalized)
   startDate: date("start_date"),
   endDate: date("end_date"),
   confidence: real("confidence"), // if AI-suggested
   source: text("source").notNull().default("manual"), // manual | ai_suggested
+  // Provenance carried over from the originating suggestion at approval time:
+  // { files, commits, signal_ids[], sample_paths[] }. Powers evidence-based CV
+  // claims ("212 commits, 37 documents"). Null for manually-created projects.
+  evidence: jsonb("evidence"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -176,6 +183,57 @@ export const deviceKey = pgTable(
   (t) => [
     index("device_key_hash_idx").on(t.keyHash),
     index("device_key_user_idx").on(t.userId),
+  ],
+);
+
+// Per-user controlled vocabularies for category / role / tag. Skills are NOT
+// here — the `skill` table already is the per-user skills vocabulary (and the
+// relational entity linked via project_skill).
+export const userVocabulary = pgTable(
+  "user_vocabulary",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: text("user_id").notNull().references(() => appUser.id),
+    type: text("type").notNull(), // category | role | tag
+    value: text("value").notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("user_vocab_user_type_value_uq").on(t.userId, t.type, t.value),
+    index("user_vocab_user_type_idx").on(t.userId, t.type),
+  ],
+);
+
+// Per-user settings anchor (scalar prefs). Created lazily on first settings read.
+export const userSetting = pgTable("user_setting", {
+  userId: text("user_id").primaryKey().references(() => appUser.id),
+  prefs: jsonb("prefs").notNull().default(sql`'{}'::jsonb`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// A connected external evidence source (GitHub, Google Drive, Gmail, …). For
+// PAT-based providers (GitHub) the usable token lives in `accessToken` — this is
+// a local-first app, so the secret stays on the user's own machine. OAuth
+// providers are registered in lib/connectors.ts; rows are created on connect.
+export const connection = pgTable(
+  "connection",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: text("user_id").notNull().references(() => appUser.id),
+    provider: text("provider").notNull(), // github | google_drive | onedrive | dropbox | notion | gmail | outlook
+    accountLabel: text("account_label"), // e.g. the GitHub login
+    accessToken: text("access_token"), // PAT / OAuth token (local-only). Never returned to the client.
+    scopes: text("scopes").array(),
+    status: text("status").notNull().default("connected"), // connected | error
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    lastSyncCount: integer("last_sync_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("connection_user_provider_account_uq").on(t.userId, t.provider, t.accountLabel),
+    index("connection_user_idx").on(t.userId),
   ],
 );
 
